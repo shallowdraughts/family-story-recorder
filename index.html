@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <title>Family Story Recorder</title>
+  <style>
+    :root {
+      --bg: #faf7f2;
+      --card: #ffffff;
+      --ink: #1f2421;
+      --muted: #5c6460;
+      --accent: #b83a2d;
+      --accent-dark: #922b21;
+      --green: #2d6a4f;
+      --green-soft: #eaf4ef;
+      --border: #e2dcd2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px 16px 40px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+      background: var(--bg);
+      color: var(--ink);
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      width: 100%;
+      max-width: 500px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px 20px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+    }
+    h1 {
+      font-family: Georgia, serif;
+      font-size: 1.5rem;
+      margin: 0 0 6px;
+      text-align: center;
+    }
+    .subtitle {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin: 0 0 20px;
+      line-height: 1.4;
+    }
+    label {
+      display: block;
+      font-weight: 600;
+      font-size: 0.9rem;
+      margin: 14px 0 6px;
+    }
+    input[type="text"], input[type="password"], input[type="date"] {
+      width: 100%;
+      padding: 12px 14px;
+      font-size: 1rem;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      color: var(--ink);
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--green);
+    }
+    .prompt-deck {
+      margin-top: 16px;
+      padding: 14px;
+      background: #f8f5ef;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+    }
+    .prompt-deck-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .prompt-deck-title {
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+    .cat-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .cat-pill {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .cat-pill.active {
+      background: var(--green);
+      color: #fff;
+      border-color: var(--green);
+    }
+    .prompt-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      min-height: 78px;
+      display: flex;
+      align-items: center;
+      font-family: Georgia, serif;
+      font-size: 1.05rem;
+      line-height: 1.45;
+      color: var(--ink);
+    }
+    .prompt-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .btn-small {
+      padding: 10px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .btn-small.use-btn {
+      background: var(--green);
+      color: #fff;
+      border-color: var(--green);
+    }
+    .selected-prompt-banner {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: var(--green-soft);
+      border: 1px solid #b7decb;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      color: #1b4332;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .clear-prompt-btn {
+      background: none;
+      border: none;
+      color: #1b4332;
+      font-weight: 700;
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 0 4px;
+      line-height: 1;
+    }
+    .btn {
+      width: 100%;
+      padding: 15px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 14px;
+      cursor: pointer;
+      margin-top: 14px;
+      transition: transform 0.05s ease, opacity 0.15s ease;
+    }
+    .btn:active { transform: scale(0.99); }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--green); color: #fff; }
+    .btn-record {
+      background: var(--accent);
+      color: #fff;
+      font-size: 1.15rem;
+      padding: 18px;
+    }
+    .btn-secondary {
+      background: #ede8df;
+      color: var(--ink);
+    }
+    .timer-box {
+      text-align: center;
+      margin: 18px 0 10px;
+      padding: 16px;
+      background: #f5f1ea;
+      border-radius: 14px;
+    }
+    .timer {
+      font-variant-numeric: tabular-nums;
+      font-size: 2.3rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    .rec-indicator {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-right: 8px;
+      animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    audio {
+      width: 100%;
+      margin: 14px 0 4px;
+    }
+    .progress-wrap {
+      margin-top: 16px;
+      background: #e9e3d8;
+      border-radius: 999px;
+      height: 14px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--green);
+      transition: width 0.2s ease;
+    }
+    .status-msg {
+      margin-top: 12px;
+      text-align: center;
+      font-size: 0.95rem;
+      line-height: 1.4;
+      color: var(--muted);
+    }
+    .error { color: var(--accent-dark); font-weight: 600; }
+    .success-card {
+      text-align: center;
+      padding: 18px 8px;
+    }
+    .hidden { display: none !important; }
+    .divider {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin: 18px 0 6px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Family Story Recorder</h1>
+    <p class="subtitle">Record a memory and send it straight to the family storybook.</p>
+
+    <!-- STEP 1: PIN UNLOCK -->
+    <div id="pinView">
+      <label for="pinInput">Family Passcode</label>
+      <input type="password" id="pinInput" inputmode="numeric" placeholder="Enter family PIN" />
+      <button class="btn btn-primary" id="unlockBtn" onclick="unlockWithPin()">Open Recorder</button>
+      <p class="status-msg error" id="pinError"></p>
+    </div>
+
+    <!-- STEP 2: RECORDER, PROMPT CARDS & METADATA -->
+    <div id="recorderView" class="hidden">
+      <label for="storytellerInput">Who is telling the story?</label>
+      <input type="text" id="storytellerInput" placeholder="e.g., Grandma Rose" />
+
+      <div class="row-2">
+        <div>
+          <label for="topicInput">Story Topic (optional)</label>
+          <input type="text" id="topicInput" placeholder="e.g., Lake summers" />
+        </div>
+        <div>
+          <label for="dateInput">Recording Date</label>
+          <input type="date" id="dateInput" />
+        </div>
+      </div>
+
+      <!-- INTERVIEW PROMPT CARDS -->
+      <div class="prompt-deck">
+        <div class="prompt-deck-header">
+          <span class="prompt-deck-title">Story Prompt Cards</span>
+          <span id="cardCounter" style="font-size:0.8rem;color:var(--muted);">1 / 24</span>
+        </div>
+
+        <div class="cat-pills" id="categoryPills">
+          <button type="button" class="cat-pill active" onclick="setCategory('All', this)">All</button>
+          <button type="button" class="cat-pill" onclick="setCategory('Childhood', this)">Childhood</button>
+          <button type="button" class="cat-pill" onclick="setCategory('Family & Love', this)">Family &amp; Love</button>
+          <button type="button" class="cat-pill" onclick="setCategory('Work & Life', this)">Work &amp; Life</button>
+          <button type="button" class="cat-pill" onclick="setCategory('Traditions', this)">Traditions</button>
+        </div>
+
+        <div class="prompt-card" id="promptCardText"></div>
+
+        <div class="prompt-actions">
+          <button type="button" class="btn-small" onclick="nextPromptCard()">Next Question &rarr;</button>
+          <button type="button" class="btn-small use-btn" onclick="selectCurrentPrompt()">Use This Prompt</button>
+        </div>
+
+        <div class="selected-prompt-banner hidden" id="selectedPromptBanner">
+          <div>
+            <strong>Subtitle Prompt:</strong> <span id="selectedPromptText"></span>
+          </div>
+          <button type="button" class="clear-prompt-btn" title="Remove prompt" onclick="clearSelectedPrompt()">&times;</button>
+        </div>
+      </div>
+
+      <div class="timer-box">
+        <div id="recStatusLabel" style="font-size:0.9rem;color:var(--muted);margin-bottom:4px;">Ready to record</div>
+        <div class="timer" id="timerDisplay">00:00</div>
+      </div>
+
+      <button class="btn btn-record" id="startBtn" onclick="startRecording()">Start Recording</button>
+
+      <div class="row-2 hidden" id="activeControls">
+        <button class="btn btn-secondary" id="pauseBtn" onclick="togglePause()">Pause</button>
+        <button class="btn btn-primary" id="stopBtn" onclick="stopRecording()">Finish</button>
+      </div>
+
+      <div id="fileFallbackWrap">
+        <div class="divider">&mdash; or upload a voice memo already on your device &mdash;</div>
+        <input type="file" id="filePicker" accept="audio/*" style="width:100%;margin-top:8px;" onchange="handlePickedFile(event)" />
+      </div>
+
+      <!-- STEP 3: PREVIEW & UPLOAD -->
+      <div id="previewSection" class="hidden">
+        <audio id="audioPreview" controls></audio>
+        <button class="btn btn-primary" id="uploadBtn" onclick="uploadRecording()">Save Story to Family Book</button>
+        <button class="btn btn-secondary" id="discardBtn" onclick="resetRecorder()">Discard &amp; Re-record</button>
+      </div>
+
+      <div class="progress-wrap hidden" id="progressWrap">
+        <div class="progress-bar" id="progressBar"></div>
+      </div>
+      <p class="status-msg" id="statusMsg"></p>
+    </div>
+
+    <!-- STEP 4: SUCCESS -->
+    <div id="successView" class="success-card hidden">
+      <h2 style="font-family:Georgia,serif;color:var(--green);margin-bottom:8px;">Story Saved!</h2>
+      <p id="successDetails" style="color:var(--muted);line-height:1.5;"></p>
+      <p style="font-size:0.9rem;color:var(--muted);">It will be transcribed and added as a new chapter overnight.</p>
+      <button class="btn btn-primary" onclick="recordAnother()">Record Another Story</button>
+    </div>
+  </div>
+
+  <script>
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbzRXr-8jmjRRd83czQKcXLHej5D1C5YCxx0lG0f-iuK7a05zRcHtz3LpxRUNp7lxtOJ/exec';
+
+    const PROMPT_DECK = [
+      { cat: 'Childhood', text: 'What is your earliest childhood memory?' },
+      { cat: 'Childhood', text: 'What did the house and neighborhood you grew up in look and smell like?' },
+      { cat: 'Childhood', text: 'What games or adventures kept you busy outside until streetlights came on?' },
+      { cat: 'Childhood', text: 'Who was your best friend growing up, and what trouble did you get into together?' },
+      { cat: 'Childhood', text: 'What was your favorite subject or teacher in school, and why?' },
+      { cat: 'Childhood', text: 'What was a prized toy, bicycle, or possession you saved up for or received as a child?' },
+      { cat: 'Family & Love', text: 'What are your favorite memories of your parents or grandparents?' },
+      { cat: 'Family & Love', text: 'How did you and your partner first meet, and what was your first date like?' },
+      { cat: 'Family & Love', text: 'What was your wedding day like—any funny or unexpected moments?' },
+      { cat: 'Family & Love', text: 'What do you remember most about the day your children were born?' },
+      { cat: 'Family & Love', text: 'What is a family story passed down from older generations that we should never forget?' },
+      { cat: 'Family & Love', text: 'What personality trait or habit did you inherit from your mother or father?' },
+      { cat: 'Work & Life', text: 'What was your very first job, and how much did you earn?' },
+      { cat: 'Work & Life', text: 'What career moment or project are you proudest of?' },
+      { cat: 'Work & Life', text: 'What was the biggest turning point or leap of faith in your life?' },
+      { cat: 'Work & Life', text: 'What historic event do you remember watching unfold, and where were you?' },
+      { cat: 'Work & Life', text: 'What was your first car, and where did you drive it?' },
+      { cat: 'Work & Life', text: 'What is the best piece of advice someone ever gave you?' },
+      { cat: 'Traditions', text: 'What dish or dessert did your family make best, and what was the secret to it?' },
+      { cat: 'Traditions', text: 'How did your family celebrate holidays or birthdays when you were young?' },
+      { cat: 'Traditions', text: 'What was the most memorable family trip or vacation you ever took?' },
+      { cat: 'Traditions', text: 'What songs, records, or radio shows always bring back a specific time in your life?' },
+      { cat: 'Traditions', text: 'What hobby or pastime has brought you the most joy over the years?' },
+      { cat: 'Traditions', text: 'What do you hope your grandchildren and great-grandchildren remember most about you?' }
+    ];
+
+    const CHUNK_SIZE = 2 * 1024 * 1024; // 2 MiB (exact multiple of 256 KiB required by Drive API)
+    let activePin = '';
+    let activeCategory = 'All';
+    let filteredPrompts = PROMPT_DECK.slice();
+    let currentCardIndex = 0;
+    let chosenPrompt = '';
+
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let finalBlob = null;
+    let finalMime = 'audio/mp4';
+    let finalExt = 'm4a';
+    let timerInterval = null;
+    let elapsedSeconds = 0;
+    let wakeLock = null;
+
+    document.getElementById('dateInput').valueAsDate = new Date();
+    renderPromptCard();
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const savedPin = localStorage.getItem('storykeeper_pin');
+      if (savedPin) {
+        document.getElementById('pinInput').value = savedPin;
+        unlockWithPin(true);
+      }
+    });
+
+    async function callAppsScriptApi(action, payload) {
+      if (!WEB_APP_URL || WEB_APP_URL.indexOf('PASTE_YOUR_') === 0) {
+        throw new Error('WEB_APP_URL is not configured in index.html yet.');
+      }
+
+      const res = await fetch(WEB_APP_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify(Object.assign({ action: action }, payload))
+      });
+
+      if (!res.ok) {
+        throw new Error('Server error (HTTP ' + res.status + ')');
+      }
+
+      const data = await res.json();
+      if (!data.ok) {
+        throw new Error(data.error || 'Request failed.');
+      }
+      return data;
+    }
+
+    function setCategory(category, btnEl) {
+      activeCategory = category;
+      document.querySelectorAll('.cat-pill').forEach((el) => el.classList.remove('active'));
+      if (btnEl) btnEl.classList.add('active');
+
+      filteredPrompts = category === 'All'
+        ? PROMPT_DECK.slice()
+        : PROMPT_DECK.filter((p) => p.cat === category);
+      currentCardIndex = 0;
+      renderPromptCard();
+    }
+
+    function nextPromptCard() {
+      if (filteredPrompts.length === 0) return;
+      currentCardIndex = (currentCardIndex + 1) % filteredPrompts.length;
+      renderPromptCard();
+    }
+
+    function renderPromptCard() {
+      const item = filteredPrompts[currentCardIndex];
+      document.getElementById('promptCardText').textContent = item ? '“' + item.text + '”' : '';
+      document.getElementById('cardCounter').textContent =
+        (currentCardIndex + 1) + ' / ' + filteredPrompts.length;
+    }
+
+    function selectCurrentPrompt() {
+      const item = filteredPrompts[currentCardIndex];
+      if (!item) return;
+      chosenPrompt = item.text;
+      document.getElementById('selectedPromptText').textContent = '“' + chosenPrompt + '”';
+      document.getElementById('selectedPromptBanner').classList.remove('hidden');
+    }
+
+    function clearSelectedPrompt() {
+      chosenPrompt = '';
+      document.getElementById('selectedPromptText').textContent = '';
+      document.getElementById('selectedPromptBanner').classList.add('hidden');
+    }
+
+    async function unlockWithPin(silent) {
+      const pin = document.getElementById('pinInput').value.trim();
+      const errEl = document.getElementById('pinError');
+      const btn = document.getElementById('unlockBtn');
+      if (!pin) {
+        if (!silent) errEl.textContent = 'Please enter the family passcode.';
+        return;
+      }
+      btn.disabled = true;
+      errEl.textContent = '';
+
+      try {
+        const res = await callAppsScriptApi('verifyPin', { pin: pin });
+        btn.disabled = false;
+        if (res.valid) {
+          activePin = pin;
+          localStorage.setItem('storykeeper_pin', pin);
+          document.getElementById('pinView').classList.add('hidden');
+          document.getElementById('recorderView').classList.remove('hidden');
+        } else {
+          localStorage.removeItem('storykeeper_pin');
+          if (!silent) errEl.textContent = 'Incorrect passcode. Please try again.';
+        }
+      } catch (err) {
+        btn.disabled = false;
+        errEl.textContent = err.message || 'Could not verify passcode.';
+      }
+    }
+
+    function pickSupportedFormat() {
+      const candidates = [
+        { mime: 'audio/mp4', ext: 'm4a' },
+        { mime: 'audio/webm;codecs=opus', ext: 'webm' },
+        { mime: 'audio/webm', ext: 'webm' },
+        { mime: 'audio/ogg;codecs=opus', ext: 'ogg' }
+      ];
+      if (typeof MediaRecorder === 'undefined') return candidates[0];
+      for (const c of candidates) {
+        if (MediaRecorder.isTypeSupported(c.mime)) return c;
+      }
+      return { mime: '', ext: 'webm' };
+    }
+
+    async function requestWakeLock() {
+      try {
+        if ('wakeLock' in navigator) {
+          wakeLock = await navigator.wakeLock.request('screen');
+        }
+      } catch (_) {}
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
+      }
+    }
+
+    async function startRecording() {
+      const statusMsg = document.getElementById('statusMsg');
+      statusMsg.textContent = '';
+      statusMsg.classList.remove('error');
+
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const chosen = pickSupportedFormat();
+        finalExt = chosen.ext;
+
+        recordedChunks = [];
+        mediaRecorder = chosen.mime
+          ? new MediaRecorder(stream, { mimeType: chosen.mime })
+          : new MediaRecorder(stream);
+
+        finalMime = (mediaRecorder.mimeType || chosen.mime || 'audio/mp4').split(';')[0];
+
+        mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) recordedChunks.push(e.data);
+        };
+
+        mediaRecorder.onstop = () => {
+          stream.getTracks().forEach((t) => t.stop());
+          releaseWakeLock();
+          clearInterval(timerInterval);
+
+          finalBlob = new Blob(recordedChunks, { type: finalMime });
+          const audioUrl = URL.createObjectURL(finalBlob);
+          document.getElementById('audioPreview').src = audioUrl;
+
+          document.getElementById('activeControls').classList.add('hidden');
+          document.getElementById('previewSection').classList.remove('hidden');
+          document.getElementById('recStatusLabel').textContent = 'Recording ready to review';
+        };
+
+        mediaRecorder.start(1000);
+        await requestWakeLock();
+
+        elapsedSeconds = 0;
+        updateTimerDisplay();
+        timerInterval = setInterval(() => {
+          if (mediaRecorder && mediaRecorder.state === 'recording') {
+            elapsedSeconds++;
+            updateTimerDisplay();
+          }
+        }, 1000);
+
+        document.getElementById('startBtn').classList.add('hidden');
+        document.getElementById('fileFallbackWrap').classList.add('hidden');
+        document.getElementById('activeControls').classList.remove('hidden');
+        document.getElementById('recStatusLabel').innerHTML =
+          '<span class="rec-indicator"></span>Recording — keep screen open';
+      } catch (err) {
+        statusMsg.textContent = 'Microphone access denied or unavailable: ' + err.message;
+        statusMsg.classList.add('error');
+      }
+    }
+
+    function togglePause() {
+      if (!mediaRecorder) return;
+      const pauseBtn = document.getElementById('pauseBtn');
+      const label = document.getElementById('recStatusLabel');
+
+      if (mediaRecorder.state === 'recording') {
+        mediaRecorder.pause();
+        pauseBtn.textContent = 'Resume';
+        label.textContent = 'Paused';
+      } else if (mediaRecorder.state === 'paused') {
+        mediaRecorder.resume();
+        pauseBtn.textContent = 'Pause';
+        label.innerHTML = '<span class="rec-indicator"></span>Recording — keep screen open';
+      }
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+    }
+
+    function handlePickedFile(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      finalBlob = file;
+      finalMime = (file.type || 'audio/mp4').split(';')[0];
+      const dot = file.name.lastIndexOf('.');
+      finalExt = dot !== -1 ? file.name.substring(dot + 1).toLowerCase() : 'm4a';
+
+      document.getElementById('audioPreview').src = URL.createObjectURL(file);
+      document.getElementById('startBtn').classList.add('hidden');
+      document.getElementById('fileFallbackWrap').classList.add('hidden');
+      document.getElementById('previewSection').classList.remove('hidden');
+      document.getElementById('recStatusLabel').textContent = 'Selected: ' + file.name;
+    }
+
+    function resetRecorder() {
+      finalBlob = null;
+      recordedChunks = [];
+      elapsedSeconds = 0;
+      updateTimerDisplay();
+      document.getElementById('filePicker').value = '';
+      document.getElementById('previewSection').classList.add('hidden');
+      document.getElementById('progressWrap').classList.add('hidden');
+      document.getElementById('startBtn').classList.remove('hidden');
+      document.getElementById('fileFallbackWrap').classList.remove('hidden');
+      document.getElementById('recStatusLabel').textContent = 'Ready to record';
+      document.getElementById('statusMsg').textContent = '';
+    }
+
+    async function uploadRecording() {
+      if (!finalBlob) return;
+      const uploadBtn = document.getElementById('uploadBtn');
+      const discardBtn = document.getElementById('discardBtn');
+      const progressWrap = document.getElementById('progressWrap');
+      const progressBar = document.getElementById('progressBar');
+      const statusMsg = document.getElementById('statusMsg');
+
+      uploadBtn.disabled = true;
+      discardBtn.disabled = true;
+      progressWrap.classList.remove('hidden');
+      progressBar.style.width = '5%';
+      statusMsg.classList.remove('error');
+      statusMsg.textContent = 'Preparing upload...';
+
+      const meta = {
+        storyteller: document.getElementById('storytellerInput').value.trim(),
+        topic: document.getElementById('topicInput').value.trim(),
+        prompt: chosenPrompt,
+        recordingDate: document.getElementById('dateInput').value,
+        mimeType: finalMime,
+        extension: finalExt,
+        byteLength: finalBlob.size,
+        origin: window.location.origin
+      };
+
+      try {
+        const session = await callAppsScriptApi('createUpload', {
+          pin: activePin,
+          meta: meta
+        });
+
+        await streamBlobInChunks(session.uploadUrl, finalBlob, finalMime, (pct) => {
+          progressBar.style.width = Math.max(8, pct) + '%';
+          statusMsg.textContent = 'Uploading story... ' + pct + '%';
+        });
+
+        document.getElementById('recorderView').classList.add('hidden');
+        document.getElementById('successView').classList.remove('hidden');
+        document.getElementById('successDetails').textContent = 'Saved as "' + session.filename + '".';
+      } catch (err) {
+        uploadBtn.disabled = false;
+        discardBtn.disabled = false;
+        statusMsg.textContent = err.message || 'Upload failed.';
+        statusMsg.classList.add('error');
+      }
+    }
+
+    async function streamBlobInChunks(uploadUrl, blob, mimeType, onProgress) {
+      const total = blob.size;
+      let offset = 0;
+
+      while (offset < total) {
+        const end = Math.min(offset + CHUNK_SIZE, total);
+        const chunk = blob.slice(offset, end);
+
+        const res = await fetch(uploadUrl, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': mimeType,
+            'Content-Range': `bytes ${offset}-${end - 1}/${total}`
+          },
+          body: chunk
+        });
+
+        if (res.status !== 308 && !res.ok) {
+          const text = await res.text();
+          throw new Error('Drive upload failed (HTTP ' + res.status + '): ' + text);
+        }
+
+        offset = end;
+        onProgress(Math.round((offset / total) * 100));
+      }
+    }
+
+    function recordAnother() {
+      document.getElementById('topicInput').value = '';
+      clearSelectedPrompt();
+      nextPromptCard();
+      document.getElementById('dateInput').valueAsDate = new Date();
+      document.getElementById('uploadBtn').disabled = false;
+      document.getElementById('discardBtn').disabled = false;
+      document.getElementById('successView').classList.add('hidden');
+      document.getElementById('recorderView').classList.remove('hidden');
+      resetRecorder();
+    }
+
+    function updateTimerDisplay() {
+      const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
+      const secs = String(elapsedSeconds % 60).padStart(2, '0');
+      document.getElementById('timerDisplay').textContent = mins + ':' + secs;
+    }
+  </script>
+</body>
+</html>
