@@ -45,8 +45,33 @@
       text-align: center;
       color: var(--muted);
       font-size: 0.95rem;
-      margin: 0 0 20px;
+      margin: 0 0 18px;
       line-height: 1.4;
+    }
+    /* Mode Switcher */
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #f1ece2;
+      padding: 5px;
+      border-radius: 14px;
+      margin-bottom: 16px;
+    }
+    .mode-tab {
+      padding: 10px 8px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      border: none;
+      border-radius: 10px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .mode-tab.active {
+      background: #ffffff;
+      color: var(--ink);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
     }
     label {
       display: block;
@@ -54,19 +79,58 @@
       font-size: 0.9rem;
       margin: 14px 0 6px;
     }
-    input[type="text"], input[type="password"], input[type="date"] {
+    input[type="text"], input[type="password"], input[type="date"], select, textarea {
       width: 100%;
       padding: 12px 14px;
       font-size: 1rem;
+      font-family: inherit;
       border: 1.5px solid var(--border);
       border-radius: 12px;
       background: #fff;
       color: var(--ink);
     }
-    input:focus {
+    input:focus, select:focus, textarea:focus {
       outline: none;
       border-color: var(--green);
     }
+    textarea {
+      resize: vertical;
+      min-height: 82px;
+      line-height: 1.4;
+    }
+    .folder-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+      align-items: center;
+    }
+    .icon-btn {
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      background: #f8f5ef;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .file-list-box {
+      margin-top: 10px;
+      padding: 10px 12px;
+      background: #f8f5ef;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      font-size: 0.88rem;
+      color: var(--ink);
+    }
+    .file-list-item {
+      padding: 4px 0;
+      border-bottom: 1px solid #e7e1d6;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .file-list-item:last-child { border-bottom: none; }
     .prompt-deck {
       margin-top: 16px;
       padding: 14px;
@@ -245,9 +309,10 @@
       color: var(--muted);
     }
     .error { color: var(--accent-dark); font-weight: 600; }
+    .success-text { color: var(--green); font-weight: 600; }
     .success-card {
       text-align: center;
-      padding: 18px 8px;
+      padding: 14px 6px;
     }
     .hidden { display: none !important; }
     .divider {
@@ -261,7 +326,7 @@
 <body>
   <div class="container">
     <h1>Family Story Recorder</h1>
-    <p class="subtitle">Record a memory and send it straight to the family storybook.</p>
+    <p class="subtitle">Record memories and attach photos, videos, or notes for the family book.</p>
 
     <!-- STEP 1: PIN UNLOCK -->
     <div id="pinView">
@@ -271,93 +336,147 @@
       <p class="status-msg error" id="pinError"></p>
     </div>
 
-    <!-- STEP 2: RECORDER, PROMPT CARDS & METADATA -->
-    <div id="recorderView" class="hidden">
-      <label for="storytellerInput">Who is telling the story?</label>
-      <input type="text" id="storytellerInput" placeholder="e.g., Grandma Rose" />
-
-      <div class="row-2">
-        <div>
-          <label for="topicInput">Story Topic (optional)</label>
-          <input type="text" id="topicInput" placeholder="e.g., Lake summers" />
-        </div>
-        <div>
-          <label for="dateInput">Recording Date</label>
-          <input type="date" id="dateInput" />
-        </div>
+    <!-- MAIN APP SHELL (UNLOCKED) -->
+    <div id="appShell" class="hidden">
+      <div class="mode-tabs">
+        <button type="button" class="mode-tab active" id="tabRecord" onclick="switchMode('record')">Record Story</button>
+        <button type="button" class="mode-tab" id="tabMedia" onclick="switchMode('media')">Add Photos &amp; Files</button>
       </div>
 
-      <!-- INTERVIEW PROMPT CARDS -->
-      <div class="prompt-deck">
-        <div class="prompt-deck-header">
-          <span class="prompt-deck-title">Story Prompt Cards</span>
-          <span id="cardCounter" style="font-size:0.8rem;color:var(--muted);">1 / 24</span>
-        </div>
+      <!-- TAB 1: AUDIO STORY RECORDER -->
+      <div id="recorderView">
+        <label for="storytellerInput">Who is telling the story?</label>
+        <input type="text" id="storytellerInput" placeholder="e.g., Grandma Rose" />
 
-        <div class="cat-pills" id="categoryPills">
-          <button type="button" class="cat-pill active" onclick="setCategory('All', this)">All</button>
-          <button type="button" class="cat-pill" onclick="setCategory('Childhood', this)">Childhood</button>
-          <button type="button" class="cat-pill" onclick="setCategory('Family & Love', this)">Family &amp; Love</button>
-          <button type="button" class="cat-pill" onclick="setCategory('Work & Life', this)">Work &amp; Life</button>
-          <button type="button" class="cat-pill" onclick="setCategory('Traditions', this)">Traditions</button>
-        </div>
-
-        <div class="prompt-card" id="promptCardText"></div>
-
-        <div class="prompt-actions">
-          <button type="button" class="btn-small" onclick="nextPromptCard()">Next Question &rarr;</button>
-          <button type="button" class="btn-small use-btn" onclick="selectCurrentPrompt()">Use This Prompt</button>
-        </div>
-
-        <div class="selected-prompt-banner hidden" id="selectedPromptBanner">
+        <div class="row-2">
           <div>
-            <strong>Subtitle Prompt:</strong> <span id="selectedPromptText"></span>
+            <label for="topicInput">Story Topic (optional)</label>
+            <input type="text" id="topicInput" placeholder="e.g., Lake summers" />
           </div>
-          <button type="button" class="clear-prompt-btn" title="Remove prompt" onclick="clearSelectedPrompt()">&times;</button>
+          <div>
+            <label for="dateInput">Recording Date</label>
+            <input type="date" id="dateInput" />
+          </div>
         </div>
+
+        <!-- INTERVIEW PROMPT CARDS -->
+        <div class="prompt-deck">
+          <div class="prompt-deck-header">
+            <span class="prompt-deck-title">Story Prompt Cards</span>
+            <span id="cardCounter" style="font-size:0.8rem;color:var(--muted);">1 / 24</span>
+          </div>
+
+          <div class="cat-pills" id="categoryPills">
+            <button type="button" class="cat-pill active" onclick="setCategory('All', this)">All</button>
+            <button type="button" class="cat-pill" onclick="setCategory('Childhood', this)">Childhood</button>
+            <button type="button" class="cat-pill" onclick="setCategory('Family & Love', this)">Family &amp; Love</button>
+            <button type="button" class="cat-pill" onclick="setCategory('Work & Life', this)">Work &amp; Life</button>
+            <button type="button" class="cat-pill" onclick="setCategory('Traditions', this)">Traditions</button>
+          </div>
+
+          <div class="prompt-card" id="promptCardText"></div>
+
+          <div class="prompt-actions">
+            <button type="button" class="btn-small" onclick="nextPromptCard()">Next Question &rarr;</button>
+            <button type="button" class="btn-small use-btn" onclick="selectCurrentPrompt()">Use This Prompt</button>
+          </div>
+
+          <div class="selected-prompt-banner hidden" id="selectedPromptBanner">
+            <div>
+              <strong>Subtitle Prompt:</strong> <span id="selectedPromptText"></span>
+            </div>
+            <button type="button" class="clear-prompt-btn" title="Remove prompt" onclick="clearSelectedPrompt()">&times;</button>
+          </div>
+        </div>
+
+        <div class="timer-box">
+          <div id="recStatusLabel" style="font-size:0.9rem;color:var(--muted);margin-bottom:4px;">Ready to record</div>
+          <div class="timer" id="timerDisplay">00:00</div>
+        </div>
+
+        <button class="btn btn-record" id="startBtn" onclick="startRecording()">Start Recording</button>
+
+        <div class="row-2 hidden" id="activeControls">
+          <button class="btn btn-secondary" id="pauseBtn" onclick="togglePause()">Pause</button>
+          <button class="btn btn-primary" id="stopBtn" onclick="stopRecording()">Finish</button>
+        </div>
+
+        <div id="fileFallbackWrap">
+          <div class="divider">&mdash; or upload a voice memo already on your device &mdash;</div>
+          <input type="file" id="filePicker" accept="audio/*" style="width:100%;margin-top:8px;" onchange="handlePickedFile(event)" />
+        </div>
+
+        <!-- PREVIEW & UPLOAD -->
+        <div id="previewSection" class="hidden">
+          <audio id="audioPreview" controls></audio>
+          <button class="btn btn-primary" id="uploadBtn" onclick="uploadRecording()">Save Story to Family Book</button>
+          <button class="btn btn-secondary" id="discardBtn" onclick="resetRecorder()">Discard &amp; Re-record</button>
+        </div>
+
+        <div class="progress-wrap hidden" id="progressWrap">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <p class="status-msg" id="statusMsg"></p>
       </div>
 
-      <div class="timer-box">
-        <div id="recStatusLabel" style="font-size:0.9rem;color:var(--muted);margin-bottom:4px;">Ready to record</div>
-        <div class="timer" id="timerDisplay">00:00</div>
+      <!-- STORY SAVED VIEW -->
+      <div id="successView" class="success-card hidden">
+        <h2 style="font-family:Georgia,serif;color:var(--green);margin-bottom:8px;">Story Saved!</h2>
+        <p id="successDetails" style="color:var(--muted);line-height:1.5;margin-bottom:6px;"></p>
+        <p id="successFolderDetails" style="font-size:0.9rem;color:var(--ink);font-weight:600;margin-top:0;"></p>
+        <p style="font-size:0.9rem;color:var(--muted);">It will be transcribed and added as a new chapter overnight.</p>
+        <button class="btn btn-primary" onclick="attachMediaToLastStory()">Attach Photos, Videos, or Notes</button>
+        <button class="btn btn-secondary" onclick="recordAnother()">Record Another Story</button>
       </div>
 
-      <button class="btn btn-record" id="startBtn" onclick="startRecording()">Start Recording</button>
+      <!-- TAB 2: ADD PHOTOS, VIDEOS & NOTES -->
+      <div id="mediaView" class="hidden">
+        <label for="mediaFolderSelect">Choose Story Folder</label>
+        <div class="folder-row">
+          <select id="mediaFolderSelect" onchange="handleFolderSelectChange()">
+            <option value="">Loading story folders...</option>
+          </select>
+          <button type="button" class="icon-btn" onclick="loadMediaFolders()" title="Refresh folder list">&#x21bb;</button>
+        </div>
 
-      <div class="row-2 hidden" id="activeControls">
-        <button class="btn btn-secondary" id="pauseBtn" onclick="togglePause()">Pause</button>
-        <button class="btn btn-primary" id="stopBtn" onclick="stopRecording()">Finish</button>
+        <div id="newFolderWrap" class="hidden">
+          <label for="newFolderInput">New Folder Name</label>
+          <input type="text" id="newFolderInput" placeholder="e.g., 1968 Summer Trip Photos" />
+        </div>
+
+        <label for="uploaderNameInput">Shared by (optional)</label>
+        <input type="text" id="uploaderNameInput" placeholder="e.g., Aunt Sarah" />
+
+        <label for="mediaFilesInput">Select Photos, Videos, or Documents</label>
+        <input
+          type="file"
+          id="mediaFilesInput"
+          multiple
+          accept="image/*,video/*,.txt,.pdf,.doc,.docx,.rtf,.md"
+          style="width:100%;"
+          onchange="renderSelectedMediaList()"
+        />
+        <div id="selectedMediaList" class="file-list-box hidden"></div>
+
+        <label for="mediaNoteInput">Written Note or Photo Caption (optional)</label>
+        <textarea
+          id="mediaNoteInput"
+          placeholder="Add context for the book (e.g., 'Left to right: Grandpa Joe, Uncle Tom, and Buster in 1962')..."
+        ></textarea>
+
+        <button class="btn btn-primary" id="mediaUploadBtn" onclick="uploadMediaBatch()">Save to Story Folder</button>
+
+        <div class="progress-wrap hidden" id="mediaProgressWrap">
+          <div class="progress-bar" id="mediaProgressBar"></div>
+        </div>
+        <p class="status-msg" id="mediaStatusMsg"></p>
       </div>
-
-      <div id="fileFallbackWrap">
-        <div class="divider">&mdash; or upload a voice memo already on your device &mdash;</div>
-        <input type="file" id="filePicker" accept="audio/*" style="width:100%;margin-top:8px;" onchange="handlePickedFile(event)" />
-      </div>
-
-      <!-- STEP 3: PREVIEW & UPLOAD -->
-      <div id="previewSection" class="hidden">
-        <audio id="audioPreview" controls></audio>
-        <button class="btn btn-primary" id="uploadBtn" onclick="uploadRecording()">Save Story to Family Book</button>
-        <button class="btn btn-secondary" id="discardBtn" onclick="resetRecorder()">Discard &amp; Re-record</button>
-      </div>
-
-      <div class="progress-wrap hidden" id="progressWrap">
-        <div class="progress-bar" id="progressBar"></div>
-      </div>
-      <p class="status-msg" id="statusMsg"></p>
-    </div>
-
-    <!-- STEP 4: SUCCESS -->
-    <div id="successView" class="success-card hidden">
-      <h2 style="font-family:Georgia,serif;color:var(--green);margin-bottom:8px;">Story Saved!</h2>
-      <p id="successDetails" style="color:var(--muted);line-height:1.5;"></p>
-      <p style="font-size:0.9rem;color:var(--muted);">It will be transcribed and added as a new chapter overnight.</p>
-      <button class="btn btn-primary" onclick="recordAnother()">Record Another Story</button>
     </div>
   </div>
 
   <script>
-    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyKQeUGjsYLg-dkRGsIRLZO33_SpdXBRH2BYKWwC9BsHV65sBY8hi-8071D_PBAi1Q/exec'
+    const WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyKQeUGjsYLg-dkRGsIRLZO33_SpdXBRH2BYKWwC9BsHV65sBY8hi-8071D_PBAi1Q/exec';
+
     const PROMPT_DECK = [
       { cat: 'Childhood', text: 'What is your earliest childhood memory?' },
       { cat: 'Childhood', text: 'What did the house and neighborhood you grew up in look and smell like?' },
@@ -391,6 +510,7 @@
     let filteredPrompts = PROMPT_DECK.slice();
     let currentCardIndex = 0;
     let chosenPrompt = '';
+    let lastCreatedMediaFolder = null;
 
     let mediaRecorder = null;
     let recordedChunks = [];
@@ -435,6 +555,211 @@
         throw new Error(data.error || 'Request failed.');
       }
       return data;
+    }
+
+    function switchMode(mode) {
+      const tabRecord = document.getElementById('tabRecord');
+      const tabMedia = document.getElementById('tabMedia');
+      const recorderView = document.getElementById('recorderView');
+      const successView = document.getElementById('successView');
+      const mediaView = document.getElementById('mediaView');
+
+      if (mode === 'media') {
+        tabRecord.classList.remove('active');
+        tabMedia.classList.add('active');
+        recorderView.classList.add('hidden');
+        successView.classList.add('hidden');
+        mediaView.classList.remove('hidden');
+        loadMediaFolders();
+      } else {
+        tabMedia.classList.remove('active');
+        tabRecord.classList.add('active');
+        mediaView.classList.add('hidden');
+        successView.classList.add('hidden');
+        recorderView.classList.remove('hidden');
+      }
+    }
+
+    function attachMediaToLastStory() {
+      const preselectId = lastCreatedMediaFolder ? lastCreatedMediaFolder.id : '';
+      switchMode('media');
+      if (preselectId) {
+        loadMediaFolders(preselectId);
+      }
+    }
+
+    async function loadMediaFolders(preferredFolderId) {
+      const select = document.getElementById('mediaFolderSelect');
+      const currentVal = preferredFolderId || select.value;
+
+      try {
+        const res = await callAppsScriptApi('listMediaFolders', { pin: activePin });
+        const folders = res.folders || [];
+        select.innerHTML = '';
+
+        folders.forEach((f) => {
+          const opt = document.createElement('option');
+          opt.value = f.id;
+          opt.textContent = f.name;
+          select.appendChild(opt);
+        });
+
+        const newOpt = document.createElement('option');
+        newOpt.value = '__NEW__';
+        newOpt.textContent = '+ Create a new story folder...';
+        select.appendChild(newOpt);
+
+        if (currentVal && Array.from(select.options).some((o) => o.value === currentVal)) {
+          select.value = currentVal;
+        }
+        handleFolderSelectChange();
+      } catch (err) {
+        select.innerHTML = '<option value="__NEW__">+ Create a new story folder...</option>';
+        handleFolderSelectChange();
+      }
+    }
+
+    function handleFolderSelectChange() {
+      const val = document.getElementById('mediaFolderSelect').value;
+      const wrap = document.getElementById('newFolderWrap');
+      if (val === '__NEW__') {
+        wrap.classList.remove('hidden');
+      } else {
+        wrap.classList.add('hidden');
+      }
+    }
+
+    function renderSelectedMediaList() {
+      const input = document.getElementById('mediaFilesInput');
+      const box = document.getElementById('selectedMediaList');
+      const files = Array.from(input.files || []);
+
+      if (files.length === 0) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      box.innerHTML = '';
+      files.forEach((f) => {
+        const row = document.createElement('div');
+        row.className = 'file-list-item';
+        const mb = (f.size / (1024 * 1024)).toFixed(1);
+        row.innerHTML =
+          '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">' +
+          escapeHtml(f.name) +
+          '</span><span style="color:var(--muted);flex-shrink:0;">' +
+          mb +
+          ' MB</span>';
+        box.appendChild(row);
+      });
+      box.classList.remove('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    async function uploadMediaBatch() {
+      const folderVal = document.getElementById('mediaFolderSelect').value;
+      const newFolderName = document.getElementById('newFolderInput').value.trim();
+      const uploader = document.getElementById('uploaderNameInput').value.trim();
+      const files = Array.from(document.getElementById('mediaFilesInput').files || []);
+      const noteText = document.getElementById('mediaNoteInput').value.trim();
+
+      const btn = document.getElementById('mediaUploadBtn');
+      const progressWrap = document.getElementById('mediaProgressWrap');
+      const progressBar = document.getElementById('mediaProgressBar');
+      const statusMsg = document.getElementById('mediaStatusMsg');
+
+      statusMsg.classList.remove('error', 'success-text');
+
+      if (folderVal === '__NEW__' && !newFolderName) {
+        statusMsg.textContent = 'Please enter a name for the new folder.';
+        statusMsg.classList.add('error');
+        return;
+      }
+
+      const itemsToUpload = [];
+      files.forEach((f) => {
+        itemsToUpload.push({
+          blob: f,
+          originalName: f.name,
+          mimeType: f.type || 'application/octet-stream'
+        });
+      });
+
+      if (noteText) {
+        const stamp = new Date().toISOString().slice(0, 10);
+        const noteHeader = uploader ? 'Shared by: ' + uploader + '\nDate: ' + stamp + '\n\n' : '';
+        const noteBlob = new Blob([noteHeader + noteText], { type: 'text/plain;charset=utf-8' });
+        itemsToUpload.push({
+          blob: noteBlob,
+          originalName: stamp + '_Story_Note.txt',
+          mimeType: 'text/plain'
+        });
+      }
+
+      if (itemsToUpload.length === 0) {
+        statusMsg.textContent = 'Select at least one photo, video, file, or write a note first.';
+        statusMsg.classList.add('error');
+        return;
+      }
+
+      btn.disabled = true;
+      progressWrap.classList.remove('hidden');
+      progressBar.style.width = '5%';
+
+      let resolvedFolderId = folderVal !== '__NEW__' ? folderVal : '';
+      let resolvedFolderName = '';
+
+      try {
+        for (let i = 0; i < itemsToUpload.length; i++) {
+          const item = itemsToUpload[i];
+          statusMsg.textContent =
+            'Uploading ' + (i + 1) + ' of ' + itemsToUpload.length + ': ' + item.originalName + '...';
+
+          const session = await callAppsScriptApi('createMediaUpload', {
+            pin: activePin,
+            meta: {
+              folderId: resolvedFolderId,
+              newFolderName: resolvedFolderId ? '' : newFolderName,
+              uploader: uploader,
+              originalName: item.originalName,
+              mimeType: item.mimeType,
+              byteLength: item.blob.size,
+              origin: window.location.origin
+            }
+          });
+
+          resolvedFolderId = session.folderId;
+          resolvedFolderName = session.folderName;
+
+          await streamBlobInChunks(session.uploadUrl, item.blob, item.mimeType, (filePct) => {
+            const overallPct = Math.round(((i + filePct / 100) / itemsToUpload.length) * 100);
+            progressBar.style.width = Math.max(8, overallPct) + '%';
+          });
+        }
+
+        // Reset inputs & refresh folder dropdown so newly created folder appears
+        document.getElementById('mediaFilesInput').value = '';
+        document.getElementById('selectedMediaList').classList.add('hidden');
+        document.getElementById('mediaNoteInput').value = '';
+        document.getElementById('newFolderInput').value = '';
+        await loadMediaFolders(resolvedFolderId);
+
+        btn.disabled = false;
+        statusMsg.textContent =
+          'Saved ' + itemsToUpload.length + ' item(s) to "' + resolvedFolderName + '"!';
+        statusMsg.classList.add('success-text');
+      } catch (err) {
+        btn.disabled = false;
+        statusMsg.textContent = err.message || 'Media upload failed.';
+        statusMsg.classList.add('error');
+      }
     }
 
     function setCategory(category, btnEl) {
@@ -494,7 +819,7 @@
           activePin = pin;
           localStorage.setItem('storykeeper_pin', pin);
           document.getElementById('pinView').classList.add('hidden');
-          document.getElementById('recorderView').classList.remove('hidden');
+          document.getElementById('appShell').classList.remove('hidden');
         } else {
           localStorage.removeItem('storykeeper_pin');
           if (!silent) errEl.textContent = 'Incorrect passcode. Please try again.';
@@ -680,9 +1005,16 @@
           statusMsg.textContent = 'Uploading story... ' + pct + '%';
         });
 
+        lastCreatedMediaFolder = {
+          id: session.mediaFolderId,
+          name: session.mediaFolderName
+        };
+
         document.getElementById('recorderView').classList.add('hidden');
         document.getElementById('successView').classList.remove('hidden');
         document.getElementById('successDetails').textContent = 'Saved as "' + session.filename + '".';
+        document.getElementById('successFolderDetails').textContent =
+          'Created media folder: "' + session.mediaFolderName + '"';
       } catch (err) {
         uploadBtn.disabled = false;
         discardBtn.disabled = false;
