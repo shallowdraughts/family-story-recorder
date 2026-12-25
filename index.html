@@ -326,7 +326,7 @@
 <body>
   <div class="container">
     <h1>Andrews Family Story Recorder</h1>
-    <p class="subtitle">Record memories and attach photos, videos, or notes for the family book.</p>
+    <p class="subtitle">Record memories and attach photos or notes for the family book.</p>
 
     <!-- STEP 1: PIN UNLOCK -->
     <div id="pinView">
@@ -425,11 +425,11 @@
         <p id="successDetails" style="color:var(--muted);line-height:1.5;margin-bottom:6px;"></p>
         <p id="successFolderDetails" style="font-size:0.9rem;color:var(--ink);font-weight:600;margin-top:0;"></p>
         <p style="font-size:0.9rem;color:var(--muted);">It will be transcribed and added as a new chapter overnight.</p>
-        <button class="btn btn-primary" onclick="attachMediaToLastStory()">Attach Photos, Videos, or Notes</button>
+        <button class="btn btn-primary" onclick="attachMediaToLastStory()">Attach Photos or Notes</button>
         <button class="btn btn-secondary" onclick="recordAnother()">Record Another Story</button>
       </div>
 
-      <!-- TAB 2: ADD PHOTOS, VIDEOS & NOTES -->
+      <!-- TAB 2: ADD PHOTOS & NOTES -->
       <div id="mediaView" class="hidden">
         <label for="mediaFolderSelect">Choose Story Folder</label>
         <div class="folder-row">
@@ -447,12 +447,12 @@
         <label for="uploaderNameInput">Shared by (optional)</label>
         <input type="text" id="uploaderNameInput" placeholder="e.g., Aunt Sarah" />
 
-        <label for="mediaFilesInput">Select Photos, Videos, or Documents</label>
+        <label for="mediaFilesInput">Select Photos or Documents</label>
         <input
           type="file"
           id="mediaFilesInput"
           multiple
-          accept="image/*,video/*,.txt,.pdf,.doc,.docx,.rtf,.md"
+          accept="image/*,.txt,.pdf,.doc,.docx,.rtf,.md"
           style="width:100%;"
           onchange="renderSelectedMediaList()"
         />
@@ -505,6 +505,7 @@
     ];
 
     const CHUNK_SIZE = 2 * 1024 * 1024; // 2 MiB (exact multiple of 256 KiB required by Drive API)
+    const AUDIO_BITRATE_BPS = 80000; // 80 kbps mono (~36 MB/hour)
     let activePin = '';
     let activeCategory = 'All';
     let filteredPrompts = PROMPT_DECK.slice();
@@ -513,6 +514,7 @@
     let lastCreatedMediaFolder = null;
 
     let mediaRecorder = null;
+    let activeStream = null;
     let recordedChunks = [];
     let finalBlob = null;
     let finalMime = 'audio/mp4';
@@ -704,7 +706,7 @@
       }
 
       if (itemsToUpload.length === 0) {
-        statusMsg.textContent = 'Select at least one photo, video, file, or write a note first.';
+        statusMsg.textContent = 'Select at least one photo, file, or write a note first.';
         statusMsg.classList.add('error');
         return;
       }
@@ -862,17 +864,33 @@
     async function startRecording() {
       const statusMsg = document.getElementById('statusMsg');
       statusMsg.textContent = '';
-      statusMsg.classList.remove('error');
+      statusMsg.classList.remove('error', 'success-text');
 
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            channelCount: 1,
+            echoCancellation: true,
+            noiseSuppression: true
+          }
+        });
+        activeStream = stream;
+
         const chosen = pickSupportedFormat();
         finalExt = chosen.ext;
-
         recordedChunks = [];
-        mediaRecorder = chosen.mime
-          ? new MediaRecorder(stream, { mimeType: chosen.mime })
-          : new MediaRecorder(stream);
+
+        const recorderOptions = { audioBitsPerSecond: AUDIO_BITRATE_BPS };
+        if (chosen.mime) {
+          recorderOptions.mimeType = chosen.mime;
+        }
+        try {
+          mediaRecorder = new MediaRecorder(stream, recorderOptions);
+        } catch (_) {
+          mediaRecorder = chosen.mime
+            ? new MediaRecorder(stream, { mimeType: chosen.mime })
+            : new MediaRecorder(stream);
+        }
 
         finalMime = (mediaRecorder.mimeType || chosen.mime || 'audio/mp4').split(';')[0];
 
@@ -881,13 +899,19 @@
         };
 
         mediaRecorder.onstop = () => {
-          stream.getTracks().forEach((t) => t.stop());
+          if (activeStream) {
+            activeStream.getTracks().forEach((t) => t.stop());
+            activeStream = null;
+          }
           releaseWakeLock();
           clearInterval(timerInterval);
 
           finalBlob = new Blob(recordedChunks, { type: finalMime });
-          const audioUrl = URL.createObjectURL(finalBlob);
-          document.getElementById('audioPreview').src = audioUrl;
+          const audioPreview = document.getElementById('audioPreview');
+          if (audioPreview.src && audioPreview.src.startsWith('blob:')) {
+            URL.revokeObjectURL(audioPreview.src);
+          }
+          audioPreview.src = URL.createObjectURL(finalBlob);
 
           document.getElementById('activeControls').classList.add('hidden');
           document.getElementById('previewSection').classList.remove('hidden');
@@ -897,24 +921,41 @@
         mediaRecorder.start(1000);
         await requestWakeLock();
 
+        document.getElementById('startBtn').classList.add('hidden');
+        document.getElementById('fileFallbackWrap').classList.add('hidden');
+        document.getElementById('previewSection').classList.add('hidden');
+        document.getElementById('progressWrap').classList.add('hidden');
+        document.getElementById('activeControls').classList.remove('hidden');
+        document.getElementById('pauseBtn').textContent = 'Pause';
+        document.getElementById('recStatusLabel').innerHTML = '<span class="rec-indicator"></span>Recording...';
+
         elapsedSeconds = 0;
         updateTimerDisplay();
+        clearInterval(timerInterval);
         timerInterval = setInterval(() => {
           if (mediaRecorder && mediaRecorder.state === 'recording') {
             elapsedSeconds++;
             updateTimerDisplay();
           }
         }, 1000);
-
-        document.getElementById('startBtn').classList.add('hidden');
-        document.getElementById('fileFallbackWrap').classList.add('hidden');
-        document.getElementById('activeControls').classList.remove('hidden');
-        document.getElementById('recStatusLabel').innerHTML =
-          '<span class="rec-indicator"></span>Recording — keep screen open';
       } catch (err) {
-        statusMsg.textContent = 'Microphone access denied or unavailable: ' + err.message;
+        if (activeStream) {
+          activeStream.getTracks().forEach((t) => t.stop());
+          activeStream = null;
+        }
+        clearInterval(timerInterval);
+        releaseWakeLock();
+        statusMsg.textContent = err.message || 'Could not access microphone. Please allow mic permission.';
         statusMsg.classList.add('error');
       }
+    }
+
+    function updateTimerDisplay() {
+      const hrs = Math.floor(elapsedSeconds / 3600);
+      const mins = String(Math.floor((elapsedSeconds % 3600) / 60)).padStart(2, '0');
+      const secs = String(elapsedSeconds % 60).padStart(2, '0');
+      document.getElementById('timerDisplay').textContent =
+        hrs > 0 ? hrs + ':' + mins + ':' + secs : mins + ':' + secs;
     }
 
     function togglePause() {
@@ -929,7 +970,7 @@
       } else if (mediaRecorder.state === 'paused') {
         mediaRecorder.resume();
         pauseBtn.textContent = 'Pause';
-        label.innerHTML = '<span class="rec-indicator"></span>Recording — keep screen open';
+        label.innerHTML = '<span class="rec-indicator"></span>Recording...';
       }
     }
 
@@ -941,90 +982,159 @@
 
     function handlePickedFile(event) {
       const file = event.target.files && event.target.files[0];
+      const statusMsg = document.getElementById('statusMsg');
+      statusMsg.classList.remove('error', 'success-text');
       if (!file) return;
+
       finalBlob = file;
       finalMime = (file.type || 'audio/mp4').split(';')[0];
       const dot = file.name.lastIndexOf('.');
-      finalExt = dot !== -1 ? file.name.substring(dot + 1).toLowerCase() : 'm4a';
+      finalExt = dot > 0
+        ? file.name.substring(dot + 1).replace(/[^a-z0-9]/gi, '').toLowerCase() || 'm4a'
+        : 'm4a';
 
-      document.getElementById('audioPreview').src = URL.createObjectURL(file);
+      const audioPreview = document.getElementById('audioPreview');
+      if (audioPreview.src && audioPreview.src.startsWith('blob:')) {
+        URL.revokeObjectURL(audioPreview.src);
+      }
+      audioPreview.src = URL.createObjectURL(file);
+
       document.getElementById('startBtn').classList.add('hidden');
-      document.getElementById('fileFallbackWrap').classList.add('hidden');
+      document.getElementById('activeControls').classList.add('hidden');
       document.getElementById('previewSection').classList.remove('hidden');
       document.getElementById('recStatusLabel').textContent = 'Selected: ' + file.name;
+
+      const sizeMb = file.size / (1024 * 1024);
+      statusMsg.textContent = sizeMb > 48
+        ? sizeMb.toFixed(1) + ' MB selected — files over ~48 MB may exceed automatic overnight processing limits.'
+        : sizeMb.toFixed(1) + ' MB ready to save.';
     }
 
     function resetRecorder() {
-      finalBlob = null;
+      if (mediaRecorder) {
+        mediaRecorder.onstop = null;
+        if (mediaRecorder.state !== 'inactive') {
+          try { mediaRecorder.stop(); } catch (_) {}
+        }
+        mediaRecorder = null;
+      }
+      if (activeStream) {
+        activeStream.getTracks().forEach((t) => t.stop());
+        activeStream = null;
+      }
+      clearInterval(timerInterval);
+      releaseWakeLock();
+
       recordedChunks = [];
+      finalBlob = null;
       elapsedSeconds = 0;
       updateTimerDisplay();
+
+      const audioPreview = document.getElementById('audioPreview');
+      audioPreview.pause();
+      if (audioPreview.src && audioPreview.src.startsWith('blob:')) {
+        URL.revokeObjectURL(audioPreview.src);
+      }
+      audioPreview.removeAttribute('src');
+      audioPreview.load();
+
       document.getElementById('filePicker').value = '';
+      document.getElementById('startBtn').classList.remove('hidden');
+      document.getElementById('activeControls').classList.add('hidden');
+      document.getElementById('fileFallbackWrap').classList.remove('hidden');
       document.getElementById('previewSection').classList.add('hidden');
       document.getElementById('progressWrap').classList.add('hidden');
-      document.getElementById('startBtn').classList.remove('hidden');
-      document.getElementById('fileFallbackWrap').classList.remove('hidden');
+      document.getElementById('progressBar').style.width = '0%';
+      document.getElementById('uploadBtn').disabled = false;
+      document.getElementById('discardBtn').disabled = false;
       document.getElementById('recStatusLabel').textContent = 'Ready to record';
-      document.getElementById('statusMsg').textContent = '';
+
+      const statusMsg = document.getElementById('statusMsg');
+      statusMsg.textContent = '';
+      statusMsg.classList.remove('error', 'success-text');
     }
 
     async function uploadRecording() {
-      if (!finalBlob) return;
+      const statusMsg = document.getElementById('statusMsg');
       const uploadBtn = document.getElementById('uploadBtn');
       const discardBtn = document.getElementById('discardBtn');
       const progressWrap = document.getElementById('progressWrap');
       const progressBar = document.getElementById('progressBar');
-      const statusMsg = document.getElementById('statusMsg');
+
+      statusMsg.classList.remove('error', 'success-text');
+
+      if (!finalBlob || finalBlob.size === 0) {
+        statusMsg.textContent = 'No audio found to save. Please record or choose a file first.';
+        statusMsg.classList.add('error');
+        return;
+      }
+
+      const storyteller = document.getElementById('storytellerInput').value.trim();
+      const topic = document.getElementById('topicInput').value.trim();
+      const recordingDate = document.getElementById('dateInput').value;
 
       uploadBtn.disabled = true;
       discardBtn.disabled = true;
       progressWrap.classList.remove('hidden');
       progressBar.style.width = '5%';
-      statusMsg.classList.remove('error');
       statusMsg.textContent = 'Preparing upload...';
-
-      const meta = {
-        storyteller: document.getElementById('storytellerInput').value.trim(),
-        topic: document.getElementById('topicInput').value.trim(),
-        prompt: chosenPrompt,
-        recordingDate: document.getElementById('dateInput').value,
-        mimeType: finalMime,
-        extension: finalExt,
-        byteLength: finalBlob.size,
-        origin: window.location.origin
-      };
 
       try {
         const session = await callAppsScriptApi('createUpload', {
           pin: activePin,
-          meta: meta
+          meta: {
+            mimeType: finalMime,
+            extension: finalExt,
+            recordingDate: recordingDate,
+            storyteller: storyteller,
+            topic: topic,
+            prompt: chosenPrompt,
+            byteLength: finalBlob.size,
+            origin: window.location.origin
+          }
         });
+
+        lastCreatedMediaFolder = session.mediaFolderId
+          ? { id: session.mediaFolderId, name: session.mediaFolderName || '' }
+          : null;
+
+        statusMsg.textContent = 'Saving story (' + (finalBlob.size / (1024 * 1024)).toFixed(1) + ' MB)...';
 
         await streamBlobInChunks(session.uploadUrl, finalBlob, finalMime, (pct) => {
           progressBar.style.width = Math.max(8, pct) + '%';
-          statusMsg.textContent = 'Uploading story... ' + pct + '%';
         });
 
-        lastCreatedMediaFolder = {
-          id: session.mediaFolderId,
-          name: session.mediaFolderName
-        };
-
+        progressBar.style.width = '100%';
         document.getElementById('recorderView').classList.add('hidden');
+        document.getElementById('successDetails').textContent = 'Saved as: ' + session.filename;
+        document.getElementById('successFolderDetails').textContent = session.mediaFolderName
+          ? 'Photo folder ready: ' + session.mediaFolderName
+          : '';
         document.getElementById('successView').classList.remove('hidden');
-        document.getElementById('successDetails').textContent = 'Saved as "' + session.filename + '".';
-        document.getElementById('successFolderDetails').textContent =
-          'Created media folder: "' + session.mediaFolderName + '"';
       } catch (err) {
         uploadBtn.disabled = false;
         discardBtn.disabled = false;
-        statusMsg.textContent = err.message || 'Upload failed.';
+        statusMsg.textContent = err.message || 'Upload failed. Please try again.';
         statusMsg.classList.add('error');
       }
     }
 
+    function recordAnother() {
+      document.getElementById('topicInput').value = '';
+      clearSelectedPrompt();
+      resetRecorder();
+      document.getElementById('successView').classList.add('hidden');
+      document.getElementById('recorderView').classList.remove('hidden');
+    }
+
     async function streamBlobInChunks(uploadUrl, blob, mimeType, onProgress) {
       const total = blob.size;
+      if (!total) {
+        throw new Error('Cannot upload an empty file.');
+      }
+
+      const contentType =
+        String(mimeType || 'application/octet-stream').split(';')[0].trim() || 'application/octet-stream';
       let offset = 0;
 
       while (offset < total) {
@@ -1034,38 +1144,34 @@
         const res = await fetch(uploadUrl, {
           method: 'PUT',
           headers: {
-            'Content-Type': mimeType,
-            'Content-Range': `bytes ${offset}-${end - 1}/${total}`
+            'Content-Type': contentType,
+            'Content-Range': 'bytes ' + offset + '-' + (end - 1) + '/' + total
           },
           body: chunk
         });
 
-        if (res.status !== 308 && !res.ok) {
-          const text = await res.text();
-          throw new Error('Drive upload failed (HTTP ' + res.status + '): ' + text);
+        if (res.status !== 308 && (res.status < 200 || res.status >= 300)) {
+          const detail = await res.text().catch(() => '');
+          throw new Error('Upload failed (HTTP ' + res.status + ')' + (detail ? ': ' + detail : ''));
         }
 
-        offset = end;
-        onProgress(Math.round((offset / total) * 100));
+        let nextOffset = end;
+        if (res.status === 308) {
+          const rangeHeader = res.headers.get('Range');
+          const match = rangeHeader ? /bytes=0-(\d+)/.exec(rangeHeader) : null;
+          if (match) {
+            const confirmedEnd = parseInt(match[1], 10) + 1;
+            if (confirmedEnd > offset) {
+              nextOffset = confirmedEnd;
+            }
+          }
+        }
+        offset = nextOffset;
+
+        if (typeof onProgress === 'function') {
+          onProgress(Math.round((offset / total) * 100));
+        }
       }
-    }
-
-    function recordAnother() {
-      document.getElementById('topicInput').value = '';
-      clearSelectedPrompt();
-      nextPromptCard();
-      document.getElementById('dateInput').valueAsDate = new Date();
-      document.getElementById('uploadBtn').disabled = false;
-      document.getElementById('discardBtn').disabled = false;
-      document.getElementById('successView').classList.add('hidden');
-      document.getElementById('recorderView').classList.remove('hidden');
-      resetRecorder();
-    }
-
-    function updateTimerDisplay() {
-      const mins = String(Math.floor(elapsedSeconds / 60)).padStart(2, '0');
-      const secs = String(elapsedSeconds % 60).padStart(2, '0');
-      document.getElementById('timerDisplay').textContent = mins + ':' + secs;
     }
   </script>
 </body>
