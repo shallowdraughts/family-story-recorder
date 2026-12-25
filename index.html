@@ -665,7 +665,7 @@
         .replace(/>/g, '&gt;');
     }
 
-    async function uploadMediaBatch() {
+async function uploadMediaBatch() {
       const folderVal = document.getElementById('mediaFolderSelect').value;
       const newFolderName = document.getElementById('newFolderInput').value.trim();
       const uploader = document.getElementById('uploaderNameInput').value.trim();
@@ -685,27 +685,7 @@
         return;
       }
 
-      const itemsToUpload = [];
-      files.forEach((f) => {
-        itemsToUpload.push({
-          blob: f,
-          originalName: f.name,
-          mimeType: f.type || 'application/octet-stream'
-        });
-      });
-
-      if (noteText) {
-        const stamp = new Date().toISOString().slice(0, 10);
-        const noteHeader = uploader ? 'Shared by: ' + uploader + '\nDate: ' + stamp + '\n\n' : '';
-        const noteBlob = new Blob([noteHeader + noteText], { type: 'text/plain;charset=utf-8' });
-        itemsToUpload.push({
-          blob: noteBlob,
-          originalName: stamp + '_Story_Note.txt',
-          mimeType: 'text/plain'
-        });
-      }
-
-      if (itemsToUpload.length === 0) {
+      if (files.length === 0 && !noteText) {
         statusMsg.textContent = 'Select at least one photo, file, or write a note first.';
         statusMsg.classList.add('error');
         return;
@@ -717,12 +697,16 @@
 
       let resolvedFolderId = folderVal !== '__NEW__' ? folderVal : '';
       let resolvedFolderName = '';
+      const uploadedFileNames = [];
+      const totalItems = files.length + (noteText ? 1 : 0);
 
       try {
-        for (let i = 0; i < itemsToUpload.length; i++) {
-          const item = itemsToUpload[i];
+        // 1. Upload files first so we capture their exact Drive filenames
+        for (let i = 0; i < files.length; i++) {
+          const f = files[i];
+          const mimeType = f.type || 'application/octet-stream';
           statusMsg.textContent =
-            'Uploading ' + (i + 1) + ' of ' + itemsToUpload.length + ': ' + item.originalName + '...';
+            'Uploading ' + (i + 1) + ' of ' + totalItems + ': ' + f.name + '...';
 
           const session = await callAppsScriptApi('createMediaUpload', {
             pin: activePin,
@@ -730,18 +714,79 @@
               folderId: resolvedFolderId,
               newFolderName: resolvedFolderId ? '' : newFolderName,
               uploader: uploader,
-              originalName: item.originalName,
-              mimeType: item.mimeType,
-              byteLength: item.blob.size,
+              originalName: f.name,
+              mimeType: mimeType,
+              byteLength: f.size,
               origin: window.location.origin
             }
           });
 
           resolvedFolderId = session.folderId;
           resolvedFolderName = session.folderName;
+          uploadedFileNames.push(session.filename || f.name);
 
-          await streamBlobInChunks(session.uploadUrl, item.blob, item.mimeType, (filePct) => {
-            const overallPct = Math.round(((i + filePct / 100) / itemsToUpload.length) * 100);
+          await streamBlobInChunks(session.uploadUrl, f, mimeType, (filePct) => {
+            const overallPct = Math.round(((i + filePct / 100) / totalItems) * 100);
+            progressBar.style.width = Math.max(8, overallPct) + '%';
+          });
+        }
+
+        // 2. Build & upload the note referencing the exact uploaded filename(s)
+        if (noteText) {
+          const now = new Date();
+          const dateStamp =
+            now.getFullYear() + '-' +
+            String(now.getMonth() + 1).padStart(2, '0') + '-' +
+            String(now.getDate()).padStart(2, '0');
+          const timeStamp =
+            String(now.getHours()).padStart(2, '0') +
+            String(now.getMinutes()).padStart(2, '0') +
+            String(now.getSeconds()).padStart(2, '0');
+
+          const headerLines = [];
+          if (uploadedFileNames.length > 0) {
+            headerLines.push('Applies to: ' + uploadedFileNames.join(', '));
+          }
+          if (uploader) {
+            headerLines.push('Shared by: ' + uploader);
+          }
+          headerLines.push('Date: ' + dateStamp + ' ' + timeStamp.slice(0, 2) + ':' + timeStamp.slice(2, 4));
+
+          const noteContent = headerLines.join('\n') + '\n\n' + noteText;
+          const noteBlob = new Blob([noteContent], { type: 'text/plain;charset=utf-8' });
+
+          let noteFilename;
+          if (uploadedFileNames.length === 1) {
+            const firstFile = uploadedFileNames[0];
+            const dot = firstFile.lastIndexOf('.');
+            const base = (dot > 0 ? firstFile.substring(0, dot) : firstFile).substring(0, 44);
+            noteFilename = base + '_NOTE_' + timeStamp + '.txt';
+          } else {
+            noteFilename = dateStamp + '_' + timeStamp + '_Story_Note.txt';
+          }
+
+          const noteIndex = files.length;
+          statusMsg.textContent =
+            'Uploading ' + totalItems + ' of ' + totalItems + ': ' + noteFilename + '...';
+
+          const noteSession = await callAppsScriptApi('createMediaUpload', {
+            pin: activePin,
+            meta: {
+              folderId: resolvedFolderId,
+              newFolderName: resolvedFolderId ? '' : newFolderName,
+              uploader: uploader,
+              originalName: noteFilename,
+              mimeType: 'text/plain',
+              byteLength: noteBlob.size,
+              origin: window.location.origin
+            }
+          });
+
+          resolvedFolderId = noteSession.folderId;
+          resolvedFolderName = noteSession.folderName;
+
+          await streamBlobInChunks(noteSession.uploadUrl, noteBlob, 'text/plain', (filePct) => {
+            const overallPct = Math.round(((noteIndex + filePct / 100) / totalItems) * 100);
             progressBar.style.width = Math.max(8, overallPct) + '%';
           });
         }
@@ -755,7 +800,7 @@
 
         btn.disabled = false;
         statusMsg.textContent =
-          'Saved ' + itemsToUpload.length + ' item(s) to "' + resolvedFolderName + '"!';
+          'Saved ' + totalItems + ' item(s) to "' + resolvedFolderName + '"!';
         statusMsg.classList.add('success-text');
       } catch (err) {
         btn.disabled = false;
